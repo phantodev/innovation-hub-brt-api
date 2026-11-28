@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: innovation-hub-brt-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: innovation_hub
+      POSTGRES_PASSWORD: innovation_hub
+      POSTGRES_DB: innovation_hub_brt
+    volumes:
+      - innovation_hub_brt_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U innovation_hub -d innovation_hub_brt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  innovation_hub_brt_pgdata:
