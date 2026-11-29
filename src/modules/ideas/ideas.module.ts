@@ -9,6 +9,6 @@ import { IdeasService } from './ideas.service';
   imports: [AuthModule],
   controllers: [IdeasController],
   providers: [IdeasService, IdeasAuditService],
-  exports: [IdeasService],
+  exports: [IdeasService, IdeasAuditService],
 })
 export class IdeasModule {}

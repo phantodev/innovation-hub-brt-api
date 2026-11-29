@@ -29,6 +29,20 @@ async function main() {
       activatedAt: new Date(),
     },
   });
+
+  await prisma.user.upsert({
+    where: { email: 'colaborador@brt.local' },
+    update: {},
+    create: {
+      email: 'colaborador@brt.local',
+      name: 'Colaborador BRT',
+      passwordHash,
+      profile: UserProfile.COLLABORATOR,
+      status: UserStatus.ACTIVE,
+      departmentId: department.id,
+      activatedAt: new Date(),
+    },
+  });
 }
 
 main()

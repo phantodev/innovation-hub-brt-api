@@ -9,7 +9,7 @@ pnpm install
 cp -n .env.example .env   # Aspire Postgres: porta 5434
 pnpm exec prisma generate
 pnpm exec prisma migrate deploy
-pnpm run prisma:seed      # admin@brt.local / Admin@123
+pnpm run prisma:seed      # admin@brt.local e colaborador@brt.local / Admin@123
 pnpm start:dev
 ```
 

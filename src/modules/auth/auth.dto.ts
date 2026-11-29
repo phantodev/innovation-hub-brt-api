@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { UserProfile } from '@prisma/client';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 
 export class CsrfResultDto {
@@ -26,6 +27,9 @@ export class AuthSessionUserDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   name!: string | null;
+
+  @ApiProperty({ enum: UserProfile })
+  profile!: UserProfile;
 }
 
 export class LoginResultDto {

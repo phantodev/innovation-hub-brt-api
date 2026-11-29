@@ -12,6 +12,28 @@ enum UserProfile {
   ADMIN
   ARCHITECT
   EXECUTIVE
+  PRODUCT_MANAGER
+  VICE_PRESIDENCY
+}
+
+enum ObservationApprovalLevel {
+  NONE
+  OWNER_AND_ARCHITECT
+  OWNER_ARCHITECT_PM
+  OWNER_ARCHITECT_PM_VP
+}
+
+enum ObservationStatus {
+  EFFECTIVE
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum ObservationSlotStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum UserStatus {
@@ -27,6 +49,40 @@ enum IdeaLifecycleStatus {
   WAITING_ADJUSTMENTS
   PUBLISHED
   DELIVERED
+}
+
+enum IdeaModuleStatus {
+  IN_DISCOVERY
+  IN_SCOPE
+  VALIDATED
+  ON_HOLD
+}
+
+enum RequirementLayer {
+  BUSINESS
+  TECHNICAL
+}
+
+enum RequirementCategory {
+  FUNCTIONAL
+  NON_FUNCTIONAL
+  BUSINESS_RULE
+  INTEGRATION
+}
+
+enum RequirementStatus {
+  IDENTIFIED
+  PENDING_CONFIRMATION
+  CONFIRMED
+  CONFLICTING
+  MISSING
+  SUPERSEDED
+  DELIVERED
+}
+
+enum RequirementSource {
+  MANUAL
+  ERALDINHO
 }
 
 model Department {
@@ -56,8 +112,11 @@ model User {
   updatedAt     DateTime    @updatedAt @map("updated_at")
   refreshTokens     RefreshToken[]
   inviteTokens      InviteToken[]
-  submittedIdeas    Idea[]              @relation("IdeaSubmitter")
-  ideaAuditEvents   IdeaAuditEvent[]    @relation("IdeaAuditActor")
+  submittedIdeas         Idea[]                @relation("IdeaSubmitter")
+  ideaAuditEvents        IdeaAuditEvent[]      @relation("IdeaAuditActor")
+  requirementVersions         RequirementVersion[]
+  authoredIdeaObservations    IdeaObservation[]              @relation("IdeaObservationAuthor")
+  ideaObservationApprovals    IdeaObservationApprovalSlot[]  @relation("IdeaObservationApprover")
 
   @@index([departmentId])
   @@map("users")
@@ -79,10 +138,129 @@ model Idea {
   department      Department          @relation(fields: [departmentId], references: [id])
   submitter       User                @relation("IdeaSubmitter", fields: [submitterUserId], references: [id])
   auditEvents     IdeaAuditEvent[]
+  modules         IdeaModule[]
+  requirements    Requirement[]
+  businessRules   BusinessRule[]
+  observations    IdeaObservation[]
 
   @@index([submitterUserId, deletedAt])
   @@index([status])
   @@map("ideas")
+}
+
+model IdeaModule {
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId      String           @map("idea_id") @db.Uuid
+  name        String
+  description String
+  status      IdeaModuleStatus @default(IN_DISCOVERY)
+  deletedAt   DateTime?        @map("deleted_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  idea          Idea           @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  requirements  Requirement[]
+
+  @@index([ideaId, deletedAt])
+  @@map("idea_modules")
+}
+
+model Requirement {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId              String              @map("idea_id") @db.Uuid
+  ideaModuleId        String              @map("idea_module_id") @db.Uuid
+  code                String
+  title               String
+  summary             String
+  category            RequirementCategory
+  layer               RequirementLayer    @default(BUSINESS)
+  status              RequirementStatus   @default(IDENTIFIED)
+  parentRequirementId String?             @map("parent_requirement_id") @db.Uuid
+  architectComplement String?             @map("architect_complement")
+  currentVersionId    String?             @unique @map("current_version_id") @db.Uuid
+  source              RequirementSource   @default(MANUAL)
+  deletedAt           DateTime?           @map("deleted_at")
+  createdAt           DateTime            @default(now()) @map("created_at")
+  updatedAt           DateTime            @updatedAt @map("updated_at")
+  idea                Idea                @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  ideaModule          IdeaModule          @relation(fields: [ideaModuleId], references: [id], onDelete: Restrict)
+  parentRequirement   Requirement?        @relation("RequirementChildren", fields: [parentRequirementId], references: [id])
+  childRequirements   Requirement[]       @relation("RequirementChildren")
+  currentVersion      RequirementVersion? @relation("CurrentRequirementVersion", fields: [currentVersionId], references: [id])
+  versions            RequirementVersion[] @relation("RequirementVersions")
+  businessRules       BusinessRule[]
+
+  @@unique([ideaId, code])
+  @@index([ideaId, deletedAt])
+  @@index([ideaModuleId, deletedAt])
+  @@map("requirements")
+}
+
+model RequirementVersion {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requirementId String           @map("requirement_id") @db.Uuid
+  version       Int
+  content       String
+  authorUserId  String           @map("author_user_id") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at")
+  requirement   Requirement      @relation("RequirementVersions", fields: [requirementId], references: [id], onDelete: Cascade)
+  author        User             @relation(fields: [authorUserId], references: [id])
+  currentFor    Requirement?     @relation("CurrentRequirementVersion")
+
+  @@unique([requirementId, version])
+  @@index([requirementId, version(sort: Desc)])
+  @@map("requirement_versions")
+}
+
+model BusinessRule {
+  id            String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId        String       @map("idea_id") @db.Uuid
+  code          String
+  description   String
+  requirementId String?      @map("requirement_id") @db.Uuid
+  deletedAt     DateTime?    @map("deleted_at")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+  idea          Idea         @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  requirement   Requirement? @relation(fields: [requirementId], references: [id])
+
+  @@unique([ideaId, code])
+  @@index([ideaId, deletedAt])
+  @@index([requirementId])
+  @@map("business_rules")
+}
+
+model IdeaObservation {
+  id             String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId         String                   @map("idea_id") @db.Uuid
+  title          String
+  description    String
+  approvalLevel  ObservationApprovalLevel @map("approval_level")
+  status         ObservationStatus        @default(EFFECTIVE)
+  createdById    String                   @map("created_by_id") @db.Uuid
+  deletedAt      DateTime?                @map("deleted_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+  idea           Idea                     @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  createdBy      User                     @relation("IdeaObservationAuthor", fields: [createdById], references: [id])
+  approvalSlots  IdeaObservationApprovalSlot[]
+
+  @@index([ideaId, deletedAt, createdAt(sort: Desc)])
+  @@map("idea_observations")
+}
+
+model IdeaObservationApprovalSlot {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  observationId   String                @map("observation_id") @db.Uuid
+  requiredProfile UserProfile           @map("required_profile")
+  status          ObservationSlotStatus @default(PENDING)
+  actorUserId     String?               @map("actor_user_id") @db.Uuid
+  actedAt         DateTime?             @map("acted_at")
+  observation     IdeaObservation       @relation(fields: [observationId], references: [id], onDelete: Cascade)
+  actor           User?                 @relation("IdeaObservationApprover", fields: [actorUserId], references: [id])
+
+  @@unique([observationId, requiredProfile])
+  @@index([observationId])
+  @@map("idea_observation_approval_slots")
 }
 
 model IdeaAuditEvent {

@@ -187,11 +187,13 @@ export class AuthService {
     id: string;
     email: string;
     name: string | null;
+    profile: AuthUser['profile'];
   }): AuthSessionUser {
     return {
       id: user.id,
       email: user.email,
       name: user.name,
+      profile: user.profile,
     };
   }
 }
@@ -200,4 +202,5 @@ export type AuthSessionUser = {
   id: string;
   email: string;
   name: string | null;
+  profile: AuthUser['profile'];
 };
