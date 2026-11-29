@@ -27,6 +27,13 @@ import { RolesGuard } from './security/roles.guard';
       useClass: JwtAuthGuard,
     },
   ],
-  exports: [AuthService, PasswordService, JwtAuthGuard, RolesGuard],
+  exports: [
+    AuthService,
+    PasswordService,
+    JwtAuthGuard,
+    RolesGuard,
+    CsrfService,
+    CsrfGuard,
+  ],
 })
 export class AuthModule {}
