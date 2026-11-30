@@ -62,3 +62,14 @@ export class IdeaModuleResponseDto {
   @ApiProperty()
   updatedAt!: string;
 }
+
+export class EraldinhoModuleDiscoveryResultDto {
+  @ApiProperty({ type: [IdeaModuleResponseDto] })
+  created!: IdeaModuleResponseDto[];
+
+  @ApiProperty()
+  skippedDuplicates!: number;
+
+  @ApiProperty()
+  modelLabel!: string;
+}

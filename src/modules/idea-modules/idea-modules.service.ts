@@ -2,17 +2,29 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { IdeaLifecycleStatus, IdeaModuleStatus } from '@prisma/client';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth-user.types';
 import { IdeasAuditService } from '../ideas/ideas-audit.service';
 import { IdeaOverviewReviewService } from '../idea-overview-reviews/overview-review.service';
-import type { CreateIdeaModuleDto, UpdateIdeaModuleDto } from './idea-modules.dto';
+import type {
+  CreateIdeaModuleDto,
+  EraldinhoModuleDiscoveryResultDto,
+  UpdateIdeaModuleDto,
+} from './idea-modules.dto';
 import { mapIdeaModuleToResponse } from './idea-modules.mapper';
+import {
+  MODULE_DISCOVERY_AI_PORT,
+  type ModuleDiscoveryAiPort,
+} from './module-discovery-ai.port';
 
 const IDEA_NOT_EDITABLE_STATUSES: IdeaLifecycleStatus[] = [
   IdeaLifecycleStatus.PUBLISHED,
@@ -21,10 +33,14 @@ const IDEA_NOT_EDITABLE_STATUSES: IdeaLifecycleStatus[] = [
 
 @Injectable()
 export class IdeaModulesService {
+  private readonly logger = new Logger(IdeaModulesService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: IdeasAuditService,
     private readonly overviewReviews: IdeaOverviewReviewService,
+    private readonly config: ConfigService,
+    @Inject(MODULE_DISCOVERY_AI_PORT) private readonly moduleDiscoveryAi: ModuleDiscoveryAiPort,
   ) {}
 
   async list(user: AuthUser, ideaId: string) {
@@ -77,6 +93,101 @@ export class IdeaModulesService {
     });
 
     return mapIdeaModuleToResponse(row);
+  }
+
+  async discoverWithEraldinho(
+    user: AuthUser,
+    ideaId: string,
+  ): Promise<EraldinhoModuleDiscoveryResultDto> {
+    const idea = await this.loadActiveIdea(ideaId);
+    this.assertOwner(user, idea);
+    await this.overviewReviews.assertApprovedForModuleMutations(idea);
+
+    let aiResult;
+    try {
+      aiResult = await this.moduleDiscoveryAi.discover({
+        title: idea.title,
+        problem: idea.problem,
+        impact: idea.impact,
+        solution: idea.solution ?? '',
+        beneficiaries: idea.beneficiaries ?? '',
+      });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`ERALDINHO module discovery failed: ${reason}`);
+      const isDev =
+        (this.config.get<string>('NODE_ENV') ?? '').trim() !== 'production';
+      throw new ServiceUnavailableException(
+        isDev ? { message: 'ERALDINHO_UNAVAILABLE', code: reason } : 'ERALDINHO_UNAVAILABLE',
+      );
+    }
+
+    const existing = await this.prisma.ideaModule.findMany({
+      where: { ideaId, deletedAt: null },
+      select: { name: true },
+    });
+    const existingNames = new Set(
+      existing.map((row) => row.name.trim().toLowerCase()),
+    );
+
+    let skippedDuplicates = 0;
+    const createdDtos: ReturnType<typeof mapIdeaModuleToResponse>[] = [];
+
+    await this.prisma.$transaction(async (tx) => {
+      for (const draft of aiResult.modules) {
+        const name = draft.name.trim();
+        const description = draft.description.trim();
+        if (!name || !description) continue;
+        const key = name.toLowerCase();
+        if (existingNames.has(key)) {
+          skippedDuplicates += 1;
+          continue;
+        }
+        existingNames.add(key);
+
+        const created = await tx.ideaModule.create({
+          data: {
+            ideaId,
+            name,
+            description,
+            status: IdeaModuleStatus.IN_DISCOVERY,
+          },
+        });
+        const dto = mapIdeaModuleToResponse(created);
+        createdDtos.push(dto);
+        await this.audit.append(
+          ideaId,
+          user.id,
+          'IDEA_MODULE_CREATED',
+          { after: dto },
+          tx,
+        );
+      }
+
+      if (createdDtos.length > 0) {
+        await this.audit.append(
+          ideaId,
+          user.id,
+          'IDEA_MODULES_ERALDINHO_DISCOVERED',
+          {
+            count: createdDtos.length,
+            model: aiResult.model,
+            promptVersion: aiResult.promptVersion,
+          },
+          tx,
+        );
+      }
+    });
+
+    if (createdDtos.length === 0) {
+      throw new ConflictException('ERALDINHO_MODULES_NOTHING_CREATED');
+    }
+
+    return {
+      created: createdDtos,
+      skippedDuplicates,
+      modelLabel: aiResult.model,
+    };
   }
 
   async update(

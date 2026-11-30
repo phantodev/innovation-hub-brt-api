@@ -18,6 +18,7 @@ import { CsrfGuard } from '../auth/security/csrf.guard';
 import {
   CreateIdeaModuleDto,
   DeleteIdeaModuleResultDto,
+  EraldinhoModuleDiscoveryResultDto,
   IdeaModuleResponseDto,
   UpdateIdeaModuleDto,
 } from './idea-modules.dto';
@@ -48,6 +49,20 @@ export class IdeaModulesController {
     @Body() body: CreateIdeaModuleDto,
   ): Promise<IdeaModuleResponseDto> {
     return this.modules.create(user, ideaId, body);
+  }
+
+  @Post('eraldinho-discovery')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(CsrfGuard)
+  @ApiOperation({
+    summary: 'ERALDINHO: sugere e cria módulos iniciais a partir da visão geral',
+  })
+  @ApiOkResponse({ type: EraldinhoModuleDiscoveryResultDto })
+  discoverWithEraldinho(
+    @CurrentUser() user: AuthUser,
+    @Param('ideaId') ideaId: string,
+  ): Promise<EraldinhoModuleDiscoveryResultDto> {
+    return this.modules.discoverWithEraldinho(user, ideaId);
   }
 
   @Get(':moduleId')
