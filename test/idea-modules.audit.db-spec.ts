@@ -6,6 +6,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { CSRF_HEADER_NAME } from '../src/modules/auth/auth.constants';
 import {
   agentFor,
+  approveOverviewForIdea,
   closeTestApp,
   createIdeaForOwner,
   fetchCsrf,
@@ -39,6 +40,7 @@ describe('idea-modules audit (db)', () => {
   it('created_audit', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)
@@ -54,6 +56,7 @@ describe('idea-modules audit (db)', () => {
   it('updated_audit', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     const created = await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)
@@ -75,6 +78,7 @@ describe('idea-modules audit (db)', () => {
   it('deleted_audit_diff', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     const created = await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)

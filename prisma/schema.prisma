@@ -85,6 +85,11 @@ enum RequirementSource {
   ERALDINHO
 }
 
+enum EraldinhoOverviewVerdict {
+  APPROVED
+  REJECTED
+}
+
 model Department {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String
@@ -117,6 +122,7 @@ model User {
   requirementVersions         RequirementVersion[]
   authoredIdeaObservations    IdeaObservation[]              @relation("IdeaObservationAuthor")
   ideaObservationApprovals    IdeaObservationApprovalSlot[]  @relation("IdeaObservationApprover")
+  ideaOverviewReviews         IdeaOverviewReview[]           @relation("IdeaOverviewReviewAuthor")
 
   @@index([departmentId])
   @@map("users")
@@ -142,6 +148,7 @@ model Idea {
   requirements    Requirement[]
   businessRules   BusinessRule[]
   observations    IdeaObservation[]
+  overviewReviews IdeaOverviewReview[]
 
   @@index([submitterUserId, deletedAt])
   @@index([status])
@@ -261,6 +268,33 @@ model IdeaObservationApprovalSlot {
   @@unique([observationId, requiredProfile])
   @@index([observationId])
   @@map("idea_observation_approval_slots")
+}
+
+enum EraldinhoOverviewAssistanceMode {
+  NEEDS_MORE_DETAIL
+  REALIGN_SUGGESTED
+  EVALUATION_ONLY
+}
+
+model IdeaOverviewReview {
+  id                   String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ideaId               String                     @map("idea_id") @db.Uuid
+  overallScore         Int                        @map("overall_score")
+  verdict              EraldinhoOverviewVerdict
+  fields               Json                       @db.JsonB
+  summary              String
+  assistanceMode       EraldinhoOverviewAssistanceMode @default(EVALUATION_ONLY) @map("assistance_mode")
+  suggestedOverview    Json?                      @map("suggested_overview") @db.JsonB
+  overviewFingerprint  String                     @map("overview_fingerprint")
+  promptVersion        String                     @map("prompt_version")
+  model                String
+  createdById          String                     @map("created_by") @db.Uuid
+  createdAt            DateTime                   @default(now()) @map("created_at")
+  idea                 Idea                       @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  createdBy            User                       @relation("IdeaOverviewReviewAuthor", fields: [createdById], references: [id])
+
+  @@index([ideaId, createdAt(sort: Desc)])
+  @@map("idea_overview_reviews")
 }
 
 model IdeaAuditEvent {

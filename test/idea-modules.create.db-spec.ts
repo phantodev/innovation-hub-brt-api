@@ -8,6 +8,7 @@ import { CSRF_HEADER_NAME } from '../src/modules/auth/auth.constants';
 import {
   agentFor,
   closeTestApp,
+  approveOverviewForIdea,
   createIdeaForOwner,
   fetchCsrf,
   getTestApp,
@@ -43,6 +44,7 @@ describe('idea-modules create (db)', () => {
   it('creates_with_defaults', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     const res = await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)
@@ -59,6 +61,7 @@ describe('idea-modules create (db)', () => {
   it('rejects_empty_fields', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)
@@ -84,6 +87,7 @@ describe('idea-modules create (db)', () => {
       where: { id: ideaId },
       data: { status: IdeaLifecycleStatus.PUBLISHED },
     });
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)

@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './modules/auth/auth.module';
 import { DepartmentsModule } from './modules/departments/departments.module';
 import { BusinessRulesModule } from './modules/business-rules/business-rules.module';
+import { IdeaOverviewReviewModule } from './modules/idea-overview-reviews/overview-review.module';
 import { IdeaModulesModule } from './modules/idea-modules/idea-modules.module';
 import { IdeaObservationsModule } from './modules/idea-observations/idea-observations.module';
 import { IdeasModule } from './modules/ideas/ideas.module';
@@ -22,6 +23,7 @@ import { PrismaModule } from './prisma/prisma.module';
     DepartmentsModule,
     IdeasModule,
     IdeaModulesModule,
+    IdeaOverviewReviewModule,
     IdeaObservationsModule,
     RequirementsModule,
     OpenSpecModule,

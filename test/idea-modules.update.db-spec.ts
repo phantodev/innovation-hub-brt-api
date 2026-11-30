@@ -7,6 +7,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { CSRF_HEADER_NAME } from '../src/modules/auth/auth.constants';
 import {
   agentFor,
+  approveOverviewForIdea,
   closeTestApp,
   createIdeaForOwner,
   fetchCsrf,
@@ -38,6 +39,7 @@ describe('idea-modules update (db)', () => {
   });
 
   async function createModule(ideaId: string, csrf: string) {
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     const res = await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)

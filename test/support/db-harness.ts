@@ -140,6 +140,7 @@ export async function purgeIdeasForUsers(
   }
   await prisma.requirement.deleteMany({ where: { ideaId: { in: ideaIds } } });
   await prisma.ideaModule.deleteMany({ where: { ideaId: { in: ideaIds } } });
+  await prisma.ideaOverviewReview.deleteMany({ where: { ideaId: { in: ideaIds } } });
   await prisma.idea.deleteMany({ where: { id: { in: ideaIds } } });
 }
 
@@ -166,11 +167,26 @@ export async function createIdeaForOwner(
 export function validIdeaBody() {
   return {
     title: 'Ideia de teste',
-    problem: 'Problema com texto suficiente para validação.',
-    impact: 'Impacto alto',
-    solution: 'Solução opcional',
-    beneficiaries: 'Equipe operacional',
+    problem:
+      'Problema com texto suficiente para validação e contexto operacional do financeiro.',
+    impact:
+      'Impacto alto no departamento financeiro com atrasos diários e retrabalho significativo.',
+    solution:
+      'Solução é um sistema para cadastro de contas a pagar e a receber com fluxos claros.',
+    beneficiaries:
+      'Funcionários do financeiro e gestão da BRT se beneficiam diretamente.',
   };
+}
+
+export async function approveOverviewForIdea(
+  agent: TestAgent,
+  ideaId: string,
+  csrf: string,
+): Promise<void> {
+  await agent
+    .post(`/api/v1/ideas/${ideaId}/overview-reviews`)
+    .set(CSRF_HEADER_NAME, csrf)
+    .expect(201);
 }
 
 export async function seedRoleUser(
@@ -201,6 +217,7 @@ export async function createModuleForIdea(
   ideaId: string,
   csrf: string,
 ): Promise<string> {
+  await approveOverviewForIdea(agent, ideaId, csrf);
   const res = await agent
     .post(`/api/v1/ideas/${ideaId}/modules`)
     .set(CSRF_HEADER_NAME, csrf)

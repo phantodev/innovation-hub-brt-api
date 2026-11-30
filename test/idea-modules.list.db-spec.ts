@@ -6,6 +6,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { CSRF_HEADER_NAME } from '../src/modules/auth/auth.constants';
 import {
   agentFor,
+  approveOverviewForIdea,
   closeTestApp,
   createIdeaForOwner,
   fetchCsrf,
@@ -42,6 +43,7 @@ describe('idea-modules list (db)', () => {
   it('lists_active_for_owner', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     await ownerAgent
       .post(`/api/v1/ideas/${ideaId}/modules`)
       .set(CSRF_HEADER_NAME, csrf)
@@ -62,6 +64,7 @@ describe('idea-modules list (db)', () => {
   it('idea_deleted_404', async () => {
     const csrf = await fetchCsrf(ownerAgent);
     const ideaId = await createIdeaForOwner(ownerAgent, csrf);
+    await approveOverviewForIdea(ownerAgent, ideaId, csrf);
     await prisma.idea.update({
       where: { id: ideaId },
       data: { deletedAt: new Date() },

@@ -10,6 +10,7 @@ import { IdeaLifecycleStatus, IdeaModuleStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { AuthUser } from '../auth/auth-user.types';
 import { IdeasAuditService } from '../ideas/ideas-audit.service';
+import { IdeaOverviewReviewService } from '../idea-overview-reviews/overview-review.service';
 import type { CreateIdeaModuleDto, UpdateIdeaModuleDto } from './idea-modules.dto';
 import { mapIdeaModuleToResponse } from './idea-modules.mapper';
 
@@ -23,6 +24,7 @@ export class IdeaModulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: IdeasAuditService,
+    private readonly overviewReviews: IdeaOverviewReviewService,
   ) {}
 
   async list(user: AuthUser, ideaId: string) {
@@ -51,6 +53,7 @@ export class IdeaModulesService {
 
     const idea = await this.loadActiveIdea(ideaId);
     this.assertOwner(user, idea);
+    await this.overviewReviews.assertApprovedForModuleMutations(idea);
 
     const status = dto.status ?? IdeaModuleStatus.IN_DISCOVERY;
 
@@ -87,6 +90,7 @@ export class IdeaModulesService {
     if (IDEA_NOT_EDITABLE_STATUSES.includes(idea.status)) {
       throw new ConflictException('IDEA_NOT_EDITABLE');
     }
+    await this.overviewReviews.assertApprovedForModuleMutations(idea);
 
     const existing = await this.loadActiveModule(ideaId, moduleId);
 
@@ -145,6 +149,7 @@ export class IdeaModulesService {
     if (IDEA_NOT_EDITABLE_STATUSES.includes(idea.status)) {
       throw new ConflictException('IDEA_NOT_EDITABLE');
     }
+    await this.overviewReviews.assertApprovedForModuleMutations(idea);
 
     const existing = await this.prisma.ideaModule.findFirst({
       where: { id: moduleId, ideaId },
